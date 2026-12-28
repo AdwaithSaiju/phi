@@ -175,6 +175,7 @@ modulus, Håstad broadcast, and Franklin-Reiter.
 | `--progress` | Write attack start/finish JSON events to stderr |
 | `-T`, `--threads <N>` | Worker threads for parallel factoring (`0` uses Rayon's default pool) |
 | `-t`, `--time-limit <S>` | Cooperative deadline in seconds |
+| `--max-iterations <N>` | Iteration budget for Fermat and Pollard-Brent (default `1000000`) |
 
 Results, quiet values, and JSON always go to stdout. Human output shows aligned
 fields with modulus bit length (for `factor` and `inspect-key`), verification

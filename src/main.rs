@@ -91,6 +91,13 @@ struct Cli {
     )]
     no_banner: bool,
 
+    #[arg(
+        long = "max-iterations",
+        global = true,
+        help = "Iteration budget for Fermat and Pollard-Brent (default 1000000)"
+    )]
+    max_iterations: Option<u64>,
+
     #[command(subcommand)]
     command: Commands,
 }
@@ -854,6 +861,10 @@ fn print_field(color: bool, label: &str, value: impl std::fmt::Display) {
 }
 
 fn run(cli: Cli, json: bool) -> Result<(), String> {
+    let max_iterations = cli.max_iterations.unwrap_or(1_000_000);
+    if max_iterations == 0 {
+        return Err("max-iterations must be at least 1".to_owned());
+    }
     let color = color_enabled(cli.quiet, json);
     if cli.threads > MAX_CLI_THREADS {
         return Err(format!(
@@ -865,6 +876,7 @@ fn run(cli: Cli, json: bool) -> Result<(), String> {
             let n = parse_biguint(&n)?;
             let mut solver = Solver::new(SolverConfig {
                 time_limit: parse_duration(time_limit)?,
+                max_iterations,
                 threads: cli.threads,
                 enable_diagnostics: cli.diagnostics,
                 enable_progress: cli.progress,
@@ -935,6 +947,7 @@ fn run(cli: Cli, json: bool) -> Result<(), String> {
             let ciphertext = parse_biguint(&c)?;
             let mut solver = Solver::new(SolverConfig {
                 time_limit: parse_duration(time_limit)?,
+                max_iterations,
                 threads: cli.threads,
                 enable_diagnostics: cli.diagnostics,
                 enable_progress: cli.progress,
@@ -1366,6 +1379,7 @@ fn run(cli: Cli, json: bool) -> Result<(), String> {
             };
             let mut solver = Solver::new(SolverConfig {
                 time_limit: parse_duration(time_limit)?,
+                max_iterations,
                 threads: cli.threads,
                 enable_diagnostics: cli.diagnostics,
                 enable_progress: cli.progress,
@@ -1461,6 +1475,7 @@ fn run(cli: Cli, json: bool) -> Result<(), String> {
 
             let config = SolverConfig {
                 time_limit,
+                max_iterations,
                 parallel: !sequential,
                 threads: cli.threads,
                 enable_diagnostics: cli.diagnostics,
@@ -1782,6 +1797,46 @@ mod tests {
         assert!(parse_duration(Some(f64::NAN)).is_err());
         assert!(parse_duration(Some(f64::INFINITY)).is_err());
         assert!(parse_duration(Some(-1.0)).is_err());
+    }
+
+    #[test]
+    fn max_iterations_flag_parses_and_rejects_zero() {
+        let cli = Cli::try_parse_from(["phi", "factor", "10403", "--max-iterations", "5000000"])
+            .expect("should parse");
+        assert_eq!(cli.max_iterations, Some(5_000_000));
+
+        let zero = Cli::try_parse_from(["phi", "factor", "10403", "--max-iterations", "0"])
+            .expect("should parse");
+        assert!(run(zero, false).is_err());
+
+        // Default when the flag is absent.
+        let plain = Cli::try_parse_from(["phi", "factor", "10403"]).expect("should parse");
+        assert_eq!(plain.max_iterations, None);
+    }
+
+    #[test]
+    fn max_iterations_can_be_raised_for_fermat() {
+        // Two 32-bit primes: Fermat needs 1,100,001 iterations, so the default
+        // budget of 1,000,000 is not enough but 1,200,000 is.
+        let n = BigUint::from(19_291_183_403_521_065_863u128);
+        let cfg_default = SolverConfig {
+            attacks: vec![Attack::Fermat],
+            ..SolverConfig::default()
+        };
+        let mut solver = Solver::new(cfg_default);
+        assert!(
+            solver.factor(&n).is_none(),
+            "default budget should not factor"
+        );
+
+        let cfg_raised = SolverConfig {
+            attacks: vec![Attack::Fermat],
+            max_iterations: 1_200_000,
+            ..SolverConfig::default()
+        };
+        let mut solver = Solver::new(cfg_raised);
+        let (f1, f2) = solver.factor(&n).expect("raised budget should factor");
+        assert_eq!(&f1 * &f2, n);
     }
 
     #[test]
