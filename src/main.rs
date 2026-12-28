@@ -769,11 +769,58 @@ fn print_banner() {
     eprintln!();
 }
 
+const FIELD_WIDTH: usize = 14;
+const FIELD_INDENT: usize = 2 + FIELD_WIDTH + 2;
+
 fn print_field(color: bool, label: &str, value: impl std::fmt::Display) {
-    println!(
-        "  {}  {value}",
-        styled_label(color, &format!("{label:<14}"))
-    );
+    let text = value.to_string();
+    let width = std::env::var("COLUMNS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|&w| w >= FIELD_INDENT + 20)
+        .unwrap_or(100);
+    let avail = width - FIELD_INDENT;
+
+    let mut wrapped: Vec<&str> = Vec::new();
+    if text.len() <= avail || text.contains('\x1b') {
+        wrapped.push(text.as_str());
+    } else {
+        let mut rest = text.as_str();
+        while rest.len() > avail {
+            let mut split = avail;
+            let mut last_space = 0;
+            for (idx, ch) in rest.char_indices() {
+                if idx > avail {
+                    break;
+                }
+                if ch.is_whitespace() {
+                    last_space = idx + ch.len_utf8();
+                }
+            }
+            if last_space >= avail / 2 {
+                split = last_space;
+            } else {
+                while !rest.is_char_boundary(split) {
+                    split -= 1;
+                }
+            }
+            wrapped.push(&rest[..split]);
+            rest = rest[split..].trim_start();
+        }
+        if !rest.is_empty() {
+            wrapped.push(rest);
+        }
+    }
+
+    let prefix = styled_label(color, &format!("{label:<FIELD_WIDTH$}"));
+    let pad = " ".repeat(FIELD_INDENT);
+    for (i, line) in wrapped.iter().enumerate() {
+        if i == 0 {
+            println!("  {prefix}  {line}");
+        } else {
+            println!("{pad}{line}");
+        }
+    }
 }
 
 fn run(cli: Cli, json: bool) -> Result<(), String> {
