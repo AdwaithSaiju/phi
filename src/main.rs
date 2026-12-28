@@ -788,7 +788,7 @@ fn print_separator(color: bool) {
 fn value_style(label: &str) -> &'static str {
     match label {
         "attack" => "\x1b[1;36m",
-        "utf8" | "ascii" | "plaintext" | "pkcs#1 utf8" => "\x1b[1;32m",
+        "utf8" | "ascii" | "plaintext" | "pkcs#1 utf8" | "root" => "\x1b[1;32m",
         "hex" | "pkcs#1 hex" => "\x1b[33m",
         "elapsed" => "\x1b[2m",
         _ => "",
@@ -1166,7 +1166,10 @@ fn run(cli: Cli, json: bool) -> Result<(), String> {
                     } else if cli.quiet {
                         // Quiet mode with no result: print nothing on stdout.
                     } else {
-                        println!("  no shared factor found among the provided moduli");
+                        println!(
+                            "  {}",
+                            styled_label(color, "no shared factor found among the provided moduli")
+                        );
                     }
                 }
             }
@@ -1711,7 +1714,12 @@ fn main() {
         cli.progress = true;
     }
     if let Err(error) = run(cli, json) {
-        eprintln!("  error: {error}");
+        let styled = if std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none() {
+            format!("\x1b[1;31merror:\x1b[0m")
+        } else {
+            "error:".to_owned()
+        };
+        eprintln!("  {styled} {error}");
         std::process::exit(2);
     }
 }
