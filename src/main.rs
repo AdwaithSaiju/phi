@@ -1556,6 +1556,7 @@ fn run(cli: Cli, json: bool) -> Result<(), String> {
                             println!("{plaintext}");
                         }
                     } else {
+                        print_separator(color);
                         print_field(color, "attack", result.attack);
                         print_field(color, "vulnerability", result.vulnerability);
                         print_field(color, "explanation", &result.explanation);
