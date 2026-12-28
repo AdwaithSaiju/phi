@@ -772,6 +772,11 @@ fn print_banner() {
 const FIELD_WIDTH: usize = 14;
 const FIELD_INDENT: usize = 2 + FIELD_WIDTH + 2;
 
+fn print_separator(color: bool) {
+    let rule = "─".repeat(44);
+    println!("  {}", styled_label(color, &rule));
+}
+
 fn value_style(label: &str) -> &'static str {
     match label {
         "attack" => "\x1b[1;36m",
@@ -1529,22 +1534,30 @@ fn run(cli: Cli, json: bool) -> Result<(), String> {
                         print_field(color, "attack", result.attack);
                         print_field(color, "vulnerability", result.vulnerability);
                         print_field(color, "explanation", &result.explanation);
-                        if let Some(p) = &result.p {
-                            print_field(color, "p", p);
-                        }
-                        if let Some(q) = &result.q {
-                            print_field(color, "q", q);
-                        }
-                        if result.factors.len() > 2 {
-                            let factors_str: Vec<String> =
-                                result.factors.iter().map(|f| f.to_string()).collect();
-                            print_field(color, "factors", factors_str.join(", "));
-                        }
-                        if let Some(d) = &result.d {
-                            print_field(color, "d", d);
+                        let has_params = result.p.is_some()
+                            || result.q.is_some()
+                            || result.factors.len() > 2
+                            || result.d.is_some();
+                        if has_params {
+                            print_separator(color);
+                            if let Some(p) = &result.p {
+                                print_field(color, "p", p);
+                            }
+                            if let Some(q) = &result.q {
+                                print_field(color, "q", q);
+                            }
+                            if result.factors.len() > 2 {
+                                let factors_str: Vec<String> =
+                                    result.factors.iter().map(|f| f.to_string()).collect();
+                                print_field(color, "factors", factors_str.join(", "));
+                            }
+                            if let Some(d) = &result.d {
+                                print_field(color, "d", d);
+                            }
                         }
                         let mut has_plaintext = false;
                         if let Some(plaintext) = &result.plaintext {
+                            print_separator(color);
                             let modulus = match &problem {
                                 RsaProblem::Single(pair) => Some(&pair.n),
                                 RsaProblem::Multi(pairs) => pairs.first().map(|p| &p.n),
@@ -1558,6 +1571,7 @@ fn run(cli: Cli, json: bool) -> Result<(), String> {
                                 print_field(color, "plaintext", plaintext);
                             }
                         }
+                        print_separator(color);
                         let verified_text = if has_plaintext && result.verified {
                             format!("{} (re-encryption matches)", styled_ok(color, "yes"))
                         } else {
