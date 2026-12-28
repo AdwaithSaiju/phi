@@ -1,0 +1,30 @@
+# License policy for PHI.
+#
+# Inventory verified against `cargo metadata` (146 packages).
+# Every license below is OSI-approved and permissive:
+#   MIT, Apache-2.0, BSD-2-Clause - standard permissive licenses used by
+#     essentially the entire Rust ecosystem.
+#   Unlicense - public-domain dedication; appears only as
+#     "Unlicense OR MIT" on BurntSushi crates (aho-corasick, memchr,
+#     byteorder, same-file, walkdir, winapi-util).
+#   Zlib - permissive; appears only as "Zlib OR Apache-2.0 OR MIT" on
+#     bytemuck and bytemuck_derive.
+#   Unicode-3.0 - appears only in "(MIT OR Apache-2.0) AND Unicode-3.0"
+#     on unicode-ident; the Unicode License v3 is permissive.
+#
+# `wasi` declares "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT";
+# the plain Apache-2.0 / MIT alternatives satisfy it, so the LLVM
+# exception itself is intentionally not allowed.
+#
+# The `phi` workspace crate is now licensed MIT (see Cargo.toml and LICENSE),
+# so it is covered by the allow list below and needs no exception.
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "Unlicense",
+    "Zlib",
+    "Unicode-3.0",
+]
