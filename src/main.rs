@@ -772,8 +772,16 @@ fn print_banner() {
 const FIELD_WIDTH: usize = 14;
 const FIELD_INDENT: usize = 2 + FIELD_WIDTH + 2;
 
+fn terminal_width() -> usize {
+    std::env::var("COLUMNS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|&w| w >= FIELD_INDENT + 20)
+        .unwrap_or(100)
+}
+
 fn print_separator(color: bool) {
-    let rule = "─".repeat(44);
+    let rule = "─".repeat(terminal_width() - 2);
     println!("  {}", styled_label(color, &rule));
 }
 
@@ -789,12 +797,7 @@ fn value_style(label: &str) -> &'static str {
 
 fn print_field(color: bool, label: &str, value: impl std::fmt::Display) {
     let text = value.to_string();
-    let width = std::env::var("COLUMNS")
-        .ok()
-        .and_then(|v| v.parse::<usize>().ok())
-        .filter(|&w| w >= FIELD_INDENT + 20)
-        .unwrap_or(100);
-    let avail = width - FIELD_INDENT;
+    let avail = terminal_width() - FIELD_INDENT;
 
     let mut wrapped: Vec<&str> = Vec::new();
     if text.len() <= avail || text.contains('\x1b') {
