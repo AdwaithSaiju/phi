@@ -12,8 +12,9 @@ use crate::attacks::{
     pollard_brent, pollard_pm1, wiener, williams_p1,
 };
 use crate::diagnostics::{
-    AttackCostTier, AttackDiagnostic, duration_to_micros, emit_progress, factor_found_diagnostic,
-    no_factor_diagnostic, skipped_diagnostic, timed_out_diagnostic,
+    AttackCostTier, AttackDiagnostic, ProgressEvent, duration_to_micros, emit_progress,
+    emit_progress_human, factor_found_diagnostic, no_factor_diagnostic, skipped_diagnostic,
+    timed_out_diagnostic,
 };
 use crate::math::integer_root::perfect_power_with_cancel;
 use crate::parsing::rsa_keys::{parse_rsa_private_key_pem, parse_rsa_public_key_pem};
@@ -368,7 +369,10 @@ pub struct SolverConfig {
     pub enable_diagnostics: bool,
     pub per_attack_budget: Option<Duration>,
     pub deterministic_mode: bool,
+    /// Human-readable attack trace on stderr (`--progress`).
     pub enable_progress: bool,
+    /// JSON progress events on stderr (`--verbose`).
+    pub enable_progress_json: bool,
 }
 
 impl Default for SolverConfig {
@@ -402,6 +406,7 @@ impl Default for SolverConfig {
             per_attack_budget: None,
             deterministic_mode: false,
             enable_progress: false,
+            enable_progress_json: false,
         }
     }
 }
@@ -473,14 +478,13 @@ fn parallel_scope_body<'scope>(
             }
 
             let attack_start = Instant::now();
-            if config.enable_progress {
-                emit_progress(
-                    &crate::diagnostics::ProgressEvent::AttackStarted {
-                        attack_id: attack_id_str,
-                    },
-                    true,
-                );
-            }
+            emit_attack_progress(
+                config.enable_progress,
+                config.enable_progress_json,
+                &ProgressEvent::AttackStarted {
+                    attack_id: attack_id_str,
+                },
+            );
             let result: Option<(BigUint, BigUint)> = match attack {
                 Attack::PollardBrent => pollard_brent::factor_with_config(
                     n,
@@ -550,16 +554,15 @@ fn parallel_scope_body<'scope>(
                         d
                     });
                 }
-                if config.enable_progress {
-                    emit_progress(
-                        &crate::diagnostics::ProgressEvent::AttackCompleted {
-                            attack_id: attack_id_str,
-                            status: crate::diagnostics::AttackStatus::FactorFound,
-                            elapsed_micros: duration_to_micros(attack_start.elapsed()),
-                        },
-                        true,
-                    );
-                }
+                emit_attack_progress(
+                    config.enable_progress,
+                    config.enable_progress_json,
+                    &ProgressEvent::AttackCompleted {
+                        attack_id: attack_id_str,
+                        status: crate::diagnostics::AttackStatus::FactorFound,
+                        elapsed_micros: duration_to_micros(attack_start.elapsed()),
+                    },
+                );
             } else {
                 let elapsed = duration_to_micros(attack_start.elapsed());
                 if config.enable_diagnostics {
@@ -572,16 +575,15 @@ fn parallel_scope_body<'scope>(
                         d
                     });
                 }
-                if config.enable_progress {
-                    emit_progress(
-                        &crate::diagnostics::ProgressEvent::AttackCompleted {
-                            attack_id: attack_id_str,
-                            status: crate::diagnostics::AttackStatus::CompletedNoFactor,
-                            elapsed_micros: elapsed,
-                        },
-                        true,
-                    );
-                }
+                emit_attack_progress(
+                    config.enable_progress,
+                    config.enable_progress_json,
+                    &ProgressEvent::AttackCompleted {
+                        attack_id: attack_id_str,
+                        status: crate::diagnostics::AttackStatus::CompletedNoFactor,
+                        elapsed_micros: elapsed,
+                    },
+                );
             }
 
             // Per-attack budget from attack start; only missing factor is timed out (factor over budget stays success).
@@ -945,14 +947,13 @@ impl Solver {
             };
             let attack_id_str = Self::attack_id(attack);
 
-            if self.config.enable_progress {
-                emit_progress(
-                    &crate::diagnostics::ProgressEvent::AttackStarted {
-                        attack_id: attack_id_str,
-                    },
-                    true,
-                );
-            }
+            emit_attack_progress(
+                self.config.enable_progress,
+                self.config.enable_progress_json,
+                &ProgressEvent::AttackStarted {
+                    attack_id: attack_id_str,
+                },
+            );
 
             let result = match attack {
                 Attack::PollardBrent => pollard_brent::factor_with_config(
@@ -1013,16 +1014,15 @@ impl Solver {
                         params_used,
                     ));
                 }
-                if self.config.enable_progress {
-                    emit_progress(
-                        &crate::diagnostics::ProgressEvent::AttackCompleted {
-                            attack_id: attack_id_str,
-                            status: crate::diagnostics::AttackStatus::FactorFound,
-                            elapsed_micros: elapsed,
-                        },
-                        true,
-                    );
-                }
+                emit_attack_progress(
+                    self.config.enable_progress,
+                    self.config.enable_progress_json,
+                    &ProgressEvent::AttackCompleted {
+                        attack_id: attack_id_str,
+                        status: crate::diagnostics::AttackStatus::FactorFound,
+                        elapsed_micros: elapsed,
+                    },
+                );
                 return Some((attack_id_str, p, q));
             }
 
@@ -1033,16 +1033,15 @@ impl Solver {
                     params_used.clone(),
                 ));
             }
-            if self.config.enable_progress {
-                emit_progress(
-                    &crate::diagnostics::ProgressEvent::AttackCompleted {
-                        attack_id: attack_id_str,
-                        status: crate::diagnostics::AttackStatus::CompletedNoFactor,
-                        elapsed_micros: elapsed,
-                    },
-                    true,
-                );
-            }
+            emit_attack_progress(
+                self.config.enable_progress,
+                self.config.enable_progress_json,
+                &ProgressEvent::AttackCompleted {
+                    attack_id: attack_id_str,
+                    status: crate::diagnostics::AttackStatus::CompletedNoFactor,
+                    elapsed_micros: elapsed,
+                },
+            );
 
             // Per-attack budget from attack start; attack completed (budget not hard interrupt); classify and continue; gate and deadline bound scheduling.
             if self
@@ -1683,6 +1682,15 @@ impl Solver {
                 }
             }
         }
+    }
+}
+
+fn emit_attack_progress(human: bool, json: bool, event: &ProgressEvent) {
+    if human {
+        emit_progress_human(event);
+    }
+    if json {
+        emit_progress(event, true);
     }
 }
 

@@ -169,10 +169,10 @@ modulus, Håstad broadcast, and Franklin-Reiter.
 | --- | --- |
 | `-q`, `--quiet` | Output result values only, one per line |
 | `-j`, `--json` | Pretty-printed JSON on stdout |
-| `-v`, `--verbose` | Enable `--diagnostics` and `--progress` |
+| `-v`, `--verbose` | Emit per-attack JSON events to stderr and record diagnostics |
 | `--no-banner` | Suppress the startup banner |
 | `--diagnostics` | Record per-attack diagnostics (included in JSON output) |
-| `--progress` | Write attack start/finish JSON events to stderr |
+| `--progress` | Print a human-readable attack trace (arrows, timings) to stderr |
 | `-T`, `--threads <N>` | Worker threads for parallel factoring (`0` uses Rayon's default pool) |
 | `-t`, `--time-limit <S>` | Cooperative deadline in seconds |
 | `--max-iterations <N>` | Iteration budget for Fermat and Pollard-Brent (default `1000000`) |

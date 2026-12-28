@@ -4,6 +4,7 @@
 //! elapsed time, parameters used, skip reasons, and failure categories.
 
 use serde::{Deserialize, Serialize};
+use std::io::IsTerminal;
 use std::time::Duration;
 
 /// Cost tier for an attack, used for intelligent ordering.
@@ -288,11 +289,64 @@ pub enum ProgressEvent {
     },
 }
 
-/// Emit a progress event to stderr. No-op if disabled.
+/// Emit a progress event to stderr as a JSON line. No-op if disabled.
 pub fn emit_progress(event: &ProgressEvent, enabled: bool) {
     if enabled {
         let json = serde_json::to_string(event).unwrap_or_else(|_| format!("{event:?}"));
         eprintln!("{json}");
+    }
+}
+
+/// Emit a progress event to stderr as a short human-readable trace line.
+/// Color is used only when stderr is a terminal and NO_COLOR is unset.
+pub fn emit_progress_human(event: &ProgressEvent) {
+    let color = std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+    let dim = |s: &str| {
+        if color {
+            format!("\x1b[2m{s}\x1b[0m")
+        } else {
+            s.to_owned()
+        }
+    };
+    let paint = |code: &str, s: &str| {
+        if color {
+            format!("\x1b[{code}m{s}\x1b[0m")
+        } else {
+            s.to_owned()
+        }
+    };
+    match event {
+        ProgressEvent::AttackStarted { attack_id } => {
+            eprintln!("  {} {}", paint("36", "→"), attack_id);
+        }
+        ProgressEvent::AttackCompleted {
+            attack_id,
+            status,
+            elapsed_micros,
+        } => {
+            let secs = *elapsed_micros as f64 / 1_000_000.0;
+            let (mark, word) = match status {
+                AttackStatus::FactorFound => ("✓", "found factor"),
+                AttackStatus::CompletedNoFactor => ("·", "no factor"),
+                AttackStatus::TimedOut => ("!", "timed out"),
+                AttackStatus::Cancelled => ("!", "cancelled"),
+                AttackStatus::Failed => ("✗", "failed"),
+                AttackStatus::Skipped => ("·", "skipped"),
+                AttackStatus::NotStarted => ("·", "not started"),
+            };
+            let mark = match status {
+                AttackStatus::FactorFound => paint("1;32", mark),
+                AttackStatus::CompletedNoFactor => dim(mark),
+                _ => paint("33", mark),
+            };
+            eprintln!(
+                "  {} {}  {}  {}",
+                mark,
+                attack_id,
+                word,
+                dim(&format!("{secs:.2}s"))
+            );
+        }
     }
 }
 

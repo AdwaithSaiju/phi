@@ -64,7 +64,7 @@ struct Cli {
     #[arg(
         long = "progress",
         global = true,
-        help = "Emit per-attack progress events to stderr"
+        help = "Emit a human-readable attack trace to stderr"
     )]
     progress: bool,
 
@@ -80,7 +80,7 @@ struct Cli {
         short = 'v',
         long = "verbose",
         global = true,
-        help = "Show which attacks ran, timing, and diagnostics"
+        help = "Emit per-attack JSON events and record diagnostics"
     )]
     verbose: bool,
 
@@ -880,6 +880,7 @@ fn run(cli: Cli, json: bool) -> Result<(), String> {
                 threads: cli.threads,
                 enable_diagnostics: cli.diagnostics,
                 enable_progress: cli.progress,
+                enable_progress_json: cli.verbose,
                 ..SolverConfig::default()
             });
             let start = Instant::now();
@@ -951,6 +952,7 @@ fn run(cli: Cli, json: bool) -> Result<(), String> {
                 threads: cli.threads,
                 enable_diagnostics: cli.diagnostics,
                 enable_progress: cli.progress,
+                enable_progress_json: cli.verbose,
                 ..SolverConfig::default()
             });
             let start = Instant::now();
@@ -1383,6 +1385,7 @@ fn run(cli: Cli, json: bool) -> Result<(), String> {
                 threads: cli.threads,
                 enable_diagnostics: cli.diagnostics,
                 enable_progress: cli.progress,
+                enable_progress_json: cli.verbose,
                 williams_p1_bound: b
                     .to_u64()
                     .ok_or("bound must fit in a 64-bit unsigned integer")?,
@@ -1480,6 +1483,7 @@ fn run(cli: Cli, json: bool) -> Result<(), String> {
                 threads: cli.threads,
                 enable_diagnostics: cli.diagnostics,
                 enable_progress: cli.progress,
+                enable_progress_json: cli.verbose,
                 franklin_reiter_offset: match fr_offset.as_deref() {
                     Some(value) => Some(parse_biguint(value)?),
                     None => None,
@@ -1723,10 +1727,9 @@ fn main() {
     if !cli.quiet && !json && !cli.no_banner {
         print_banner();
     }
-    // --verbose implies diagnostics and progress reporting.
+    // --verbose turns on diagnostics and JSON attack events on stderr.
     if cli.verbose {
         cli.diagnostics = true;
-        cli.progress = true;
     }
     if let Err(error) = run(cli, json) {
         let styled = if std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none() {
