@@ -142,11 +142,11 @@ pub fn lll_reduce(basis: &[Vec<BigInt>]) -> Result<Vec<Vec<BigInt>>, LllError> {
                 .map(|(uu, ww)| uu.sub(&mu_new.mul(ww)))
                 .collect();
             let one_minus = Fraction::from_int(&BigInt::one()).sub(&mu_km.mul(&mu_new));
-            for i in (k + 1)..b.len() {
-                let mik_1 = gs.mu[i][k - 1].clone();
-                let mik = gs.mu[i][k].clone();
-                gs.mu[i][k - 1] = mik.mul(&one_minus).add(&mik_1.mul(&mu_new));
-                gs.mu[i][k] = mik_1.sub(&mik.mul(&mu_km));
+            for mu_row in gs.mu.iter_mut().skip(k + 1) {
+                let mik_1 = mu_row[k - 1].clone();
+                let mik = mu_row[k].clone();
+                mu_row[k - 1] = mik.mul(&one_minus).add(&mik_1.mul(&mu_new));
+                mu_row[k] = mik_1.sub(&mik.mul(&mu_km));
             }
             let old_mu_k_prefix = gs.mu[k][..k - 1].to_vec();
             let old_mu_km1_prefix = gs.mu[k - 1][..k - 1].to_vec();
@@ -326,8 +326,8 @@ fn lll_conditions_hold(basis: &[Vec<BigInt>]) -> bool {
         return false;
     };
     for i in 1..basis.len() {
-        for j in 0..i {
-            if !gs.mu[i][j].abs_le_half() {
+        for entry in gs.mu[i].iter().take(i) {
+            if !entry.abs_le_half() {
                 return false;
             }
         }
@@ -520,8 +520,8 @@ mod tests {
         // Explicit LLL conditions on the result (delta = 3/4).
         let gs = gram_schmidt(&result).expect("result is a basis");
         for i in 1..result.len() {
-            for j in 0..i {
-                assert!(gs.mu[i][j].abs_le_half(), "mu[{i}][{j}] not size-reduced");
+            for (j, entry) in gs.mu[i].iter().enumerate().take(i) {
+                assert!(entry.abs_le_half(), "mu[{i}][{j}] not size-reduced");
             }
             let mu = &gs.mu[i][i - 1];
             let left = gs.norms[i].add(&mu.mul(mu).mul(&gs.norms[i - 1]));
