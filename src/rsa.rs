@@ -1525,7 +1525,7 @@ impl Solver {
                     &q,
                     attack,
                     "Composite modulus factorable by configured attacks",
-                    format!("Recovered factors p={p}, q={q} of n={n} via {attack}"),
+                    format!("Factored n with {attack}"),
                     None,
                     cancel,
                     start,

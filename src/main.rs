@@ -772,6 +772,16 @@ fn print_banner() {
 const FIELD_WIDTH: usize = 14;
 const FIELD_INDENT: usize = 2 + FIELD_WIDTH + 2;
 
+fn value_style(label: &str) -> &'static str {
+    match label {
+        "attack" => "\x1b[1;36m",
+        "utf8" | "ascii" | "plaintext" | "pkcs#1 utf8" => "\x1b[1;32m",
+        "hex" | "pkcs#1 hex" => "\x1b[33m",
+        "elapsed" => "\x1b[2m",
+        _ => "",
+    }
+}
+
 fn print_field(color: bool, label: &str, value: impl std::fmt::Display) {
     let text = value.to_string();
     let width = std::env::var("COLUMNS")
@@ -814,11 +824,23 @@ fn print_field(color: bool, label: &str, value: impl std::fmt::Display) {
 
     let prefix = styled_label(color, &format!("{label:<FIELD_WIDTH$}"));
     let pad = " ".repeat(FIELD_INDENT);
+    let style = if color && !text.contains('\x1b') {
+        value_style(label)
+    } else {
+        ""
+    };
+    let styled = |line: &str| {
+        if style.is_empty() {
+            line.to_owned()
+        } else {
+            format!("{style}{line}\x1b[0m")
+        }
+    };
     for (i, line) in wrapped.iter().enumerate() {
         if i == 0 {
-            println!("  {prefix}  {line}");
+            println!("  {prefix}  {}", styled(line));
         } else {
-            println!("{pad}{line}");
+            println!("{pad}{}", styled(line));
         }
     }
 }
