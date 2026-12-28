@@ -1715,7 +1715,7 @@ fn main() {
     }
     if let Err(error) = run(cli, json) {
         let styled = if std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none() {
-            format!("\x1b[1;31merror:\x1b[0m")
+            "\x1b[1;31merror:\x1b[0m".to_string()
         } else {
             "error:".to_owned()
         };
